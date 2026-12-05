@@ -137,10 +137,12 @@
 		hover_h = h
 		var/scale_x = w / world.icon_size
 		var/scale_y = h / world.icon_size
-		hovering.transform = matrix().Scale(scale_x, scale_y).Translate(
+		var/datum/matrix/matrix = matrix().Scale(scale_x, scale_y)
+		matrix.Translate(
 			(world.icon_size / 2) * (scale_x - 1),
 			(world.icon_size / 2) * (scale_y - 1),
 		)
+		hovering.transform = matrix //fuck byond tbh
 
 	hovering.screen_loc = parent_storage.grid_coordinates_to_screen_loc(coordinates)
 	hovering.alpha = initial(hovering.alpha) // 96
