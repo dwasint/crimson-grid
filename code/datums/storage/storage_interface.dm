@@ -137,7 +137,7 @@
 		hover_h = h
 		var/scale_x = w / world.icon_size
 		var/scale_y = h / world.icon_size
-		var/datum/matrix/matrix = matrix().Scale(scale_x, scale_y)
+		var/matrix/matrix = matrix().Scale(scale_x, scale_y)
 		matrix.Translate(
 			(world.icon_size / 2) * (scale_x - 1),
 			(world.icon_size / 2) * (scale_y - 1),
