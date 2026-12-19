@@ -1,24 +1,3 @@
-#define TRAIT_PRINCE "prince"
-
-#define DOMAIN_TRAIT_SOURCE "vampire_domain"
-/// Extra influence (turfs) granted per point of earned influence.
-
-#define DOMAIN_INFLUENCE_TURFS 2
-/// Taking a turf owned by another (non-allied) clan costs this many times more.
-
-#define DOMAIN_CONTEST_COST_MULT 3
-/// Second trespass by the same person inside this window gets them named.
-
-#define DOMAIN_REPEAT_WINDOW (10 MINUTES)
-/// How long a feeding permit lasts.
-
-#define DOMAIN_PERMIT_DURATION (15 MINUTES)
-
-// ----------------------------------------------------------------------------
-// Domain datum
-
-// ----------------------------------------------------------------------------
-
 /datum/vampire_domain
 	/// Clan singleton that owns this domain.
 	var/datum/subsplat/vampire_clan/clan
@@ -36,14 +15,17 @@
 	var/list/feed_permits = list()
 	/// Cached minimap overlays, keyed "[z]-[highlight]". Cleared when claims or alliances change.
 	var/list/overlay_cache = list()
+	/// Cash collected as tribute (retail cut etc.). Prince collects it.
+	var/treasury = 0
+	var/tribute_total = 0
 
 /datum/vampire_domain/New(datum/subsplat/vampire_clan/clan)
 	src.clan = clan
 
 /datum/vampire_domain/proc/get_prince()
 	return prince_ref?.resolve()
-/// Total turfs this domain may hold right now.
 
+/// Total turfs this domain may hold right now.
 /datum/vampire_domain/proc/get_budget()
 	// Only explicitly seeded starting areas and earned influence provide territory.
 	return starting_turfs + round(influence * DOMAIN_INFLUENCE_TURFS)
@@ -63,8 +45,8 @@
 		feed_permits -= ref
 		return FALSE
 	return TRUE
-/// Messages every living member of this clan (stand-in for the clan think / spy network).
 
+/// Messages every living member of this clan (stand-in for the clan think / spy network).
 /datum/vampire_domain/proc/alert_clan(message)
 	for(var/mob/living/carbon/human/H as anything in SSvampire_domains.get_kindred(clan))
 		to_chat(H, span_cult("<b>[clan.name] network:</b> [message]"))

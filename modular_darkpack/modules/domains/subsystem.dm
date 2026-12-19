@@ -10,12 +10,18 @@ SUBSYSTEM_DEF(vampire_domains)
 	var/list/violations = list()
 	/// Lazily cached count of claimable turfs.
 	var/cached_total_turfs
+	/// area -> /datum/area_control
+	var/list/area_control_cache = list()
+	/// All coteries.
+	var/list/datum/vampire_coterie/coteries = list()
 	//! this is needed because SSdcs simply wasn't working in testing if you can get it working do so
 	var/setup = FALSE
 
 /datum/controller/subsystem/vampire_domains/fire()
 	if(!setup)
 		seed_roundstart()
+	if(!persistence_loaded)
+		load_persistence()
 	for(var/clan_type in domains)
 		var/datum/vampire_domain/domain = domains[clan_type]
 		if(!length(domain.turfs))
@@ -498,3 +504,101 @@ SUBSYSTEM_DEF(vampire_domains)
 	domain.overlay_cache.Cut()
 	domain.alert_clan("The Prince has relinquished [.] turfs.")
 	to_chat(prince, span_notice("Released [.] turfs."))
+
+/*
+ * Returns the cash skimmed; the CALLER should subtract it from the shop's take.
+ * Shops owned by the controlling clan or its allies pay nothing.
+ */
+/datum/controller/subsystem/vampire_domains/proc/skim_sale(obj/structure/retail/shop, price)
+	. = 0
+	var/area/A = get_area(shop)
+	var/datum/area_control/ctl = get_area_control(A)
+	var/datum/vampire_domain/D = ctl?.controller
+	if(!D || price <= 0)
+		return
+	if(ishuman(shop.my_owner))
+		var/mob/living/carbon/human/owner = shop.my_owner
+		var/datum/vampire_domain/owners_domain = get_domain(owner.get_clan())
+		if(owners_domain && D.is_allied_with(owners_domain))
+			return
+	var/strength = get_control_strength(A, D)
+	var/rate = DOMAIN_RETAIL_CUT_BASE + (DOMAIN_RETAIL_CUT_MAX - DOMAIN_RETAIL_CUT_BASE) * (strength || 0)
+	var/datum/vampire_coterie/coterie = coterie_for_area(A, D)
+	if(coterie)
+		rate *= coterie.get_retail_multiplier(A)
+	var/cut = round(price * rate, 1)
+	if(cut <= 0)
+		return
+	var/coterie_part = 0
+	if(coterie)
+		coterie_part = round(cut * min(coterie.lien * COTERIE_LIEN_TRIBUTE_SHARE, 0.5), 1)
+		coterie.treasury += coterie_part
+	D.treasury += cut - coterie_part
+	D.tribute_total += cut
+	D.influence += min(cut / DOMAIN_CASH_PER_INFLUENCE, DOMAIN_TRIBUTE_INFLUENCE_CAP)
+	shop.tribute_paid += cut
+	return cut
+
+/*
+ * Extra hunting dice for `H` in `A`. Add to the `bonus` arg of the hunt roll.
+ * +1 for hunting in ground your clan (or an ally) controls, +1 more at 75% control,
+ * plus any Chasse merit from a coterie that has designated the area.
+ */
+/datum/controller/subsystem/vampire_domains/proc/get_hunt_bonus(mob/living/carbon/human/H, area/A)
+	. = 0
+	var/datum/vampire_domain/D = get_domain(H.get_clan())
+	var/strength = get_control_strength(A, D)
+	if(isnull(strength))
+		return
+	.++
+	if(!isnull(get_control_strength(A, D, 0.75)))
+		.++
+	var/datum/vampire_coterie/coterie = H.coterie
+	if(coterie && (A in coterie.designated_areas))
+		. += coterie.get_hunt_bonus(H, A)
+
+/// Dice for peaceful/social/investigative rolls in a designated area (the Lien trait).
+/datum/controller/subsystem/vampire_domains/proc/get_lien_bonus(mob/living/carbon/human/H, area/A)
+	var/datum/vampire_coterie/coterie = H.coterie
+	if(!coterie || !(A in coterie.designated_areas))
+		return 0
+	if(!coterie.holds_area(A))
+		return 0
+	return coterie.lien
+
+/// The coterie (if any) that designated `A` and still has a member clan backing the controller.
+/datum/controller/subsystem/vampire_domains/proc/coterie_for_area(area/A, datum/vampire_domain/controller)
+	for(var/datum/vampire_coterie/C as anything in coteries)
+		if((A in C.designated_areas) && C.holds_area(A, controller))
+			return C
+	return null
+
+/datum/controller/subsystem/vampire_domains/proc/get_area_control(area/A)
+	if(!A)
+		return null
+	var/datum/area_control/ctl = area_control_cache[A]
+	if(!ctl)
+		ctl = new
+		ctl.area = A
+		area_control_cache[A] = ctl
+	if(world.time - ctl.computed_at >= DOMAIN_CONTROL_CACHE_TTL)
+		ctl.recompute()
+	return ctl
+
+/*
+ * How strongly `D` (or one of its allies) controls `A`.
+ * Returns null if it doesn't control the area at `min_share`,
+ * otherwise 0-1 (0 = just over min_share, 1 = total control).
+ * Every buff calls this with its own min_share, so a strong buff can demand 0.75
+ * while the basic ones use the default 0.5.
+ */
+/datum/controller/subsystem/vampire_domains/proc/get_control_strength(area/A, datum/vampire_domain/D, min_share = DOMAIN_CONTROL_THRESHOLD)
+	if(!D)
+		return null
+	var/datum/area_control/ctl = get_area_control(A)
+	if(!ctl?.controller || !D.is_allied_with(ctl.controller))
+		return null
+	min_share = max(min_share, DOMAIN_CONTROL_THRESHOLD)
+	if(ctl.share < min_share)
+		return null
+	return clamp((ctl.share - min_share) / max(1 - min_share, 0.01), 0, 1)

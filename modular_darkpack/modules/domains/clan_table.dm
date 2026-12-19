@@ -1,21 +1,4 @@
-/// Strokes kept on one board; the oldest is dropped past this.
-#define CLAN_TABLE_MAX_STROKES 120
-/// Points (x/y pairs) in one stroke.
-#define CLAN_TABLE_MAX_STROKE_POINTS 300
-/// Points across the whole board. Keeps ui_data small.
-#define CLAN_TABLE_MAX_TOTAL_POINTS 3000
-/// Highest board coordinate accepted. The client upscales the map to ~1000 board units.
-#define CLAN_TABLE_BOARD_MAX 4095
-/// Cells accepted in one paint_claims call.
-#define CLAN_TABLE_MAX_PAINT_BATCH 600
-/// How long a proposal blocks the pair while the other Prince answers (tgui_alert is 60s).
-#define CLAN_TABLE_ALLIANCE_WAIT (70 SECONDS)
-/// Cooldown after a proposal is declined or times out.
-#define CLAN_TABLE_ALLIANCE_DECLINE_COOLDOWN (2 MINUTES)
-
-
 //! TODO Change this to not be a minimap table tbh
-
 /obj/machinery/minimap_table/clan_table
 	name = "clan war table"
 	desc = "A hologram table showing every claimed street of the city. Sketch plans on it, press a clan's claim, or treat with another Prince."
