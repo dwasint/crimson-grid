@@ -55,13 +55,16 @@
 
 			// territorial flaw
 			if(HAS_TRAIT(src, TRAIT_VAMPIRE_TERRITORIAL))
-				var/datum/quirk/darkpack/territorial/terr = src.get_quirk(/datum/quirk/darkpack/territorial)
-				if(terr && terr.territory)
-					var/area/current_area = get_area(bit_living)
-					if(!istype(current_area, terr.territory))
-						to_chat(src, span_warning("This isn't your territory. You don't want to feed here."))
-						SEND_SOUND(src, sound('modular_darkpack/modules/blood_drinking/sounds/need_blood.ogg', volume = 75))
-						return
+				var/datum/quirk/darkpack/territorial/terr = get_quirk(/datum/quirk/darkpack/territorial)
+				if(terr?.territory && !terr.covers(get_area(bit_living)))
+					to_chat(src, span_warning("This isn't your territory. You don't want to feed here."))
+					SEND_SOUND(src, sound('modular_darkpack/modules/blood_drinking/sounds/need_blood.ogg', volume = 75))
+					return
+
+			// domains: reports trespass to the owning clan (and to any Territorial kindred
+			// whose hunting ground this is). Never blocks the feed.
+			SSvampire_domains.check_feed_violation(src, bit_living)
+
 
 			// Dulled Bite flaw, defanged kindred.
 			if(HAS_TRAIT(src, TRAIT_DULLFANGS))

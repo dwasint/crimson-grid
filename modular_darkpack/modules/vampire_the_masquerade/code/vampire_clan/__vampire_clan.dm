@@ -38,6 +38,14 @@
 	/// daimonion 1 text
 	var/sense_the_sin_text = "has been abandoned by the cold ocean of the night with nobody to keep them afloat."
 
+	/// Colour used for this Clan's domain on the minimap.
+	var/domain_color = "#ffffff"
+	/// Area types this Clan holds outright at round start (subtypes included).
+	var/list/starting_domain_areas = list()
+	/// Influence the domain starts with. Each point also pays for DOMAIN_INFLUENCE_TURFS turfs
+	/// of outward expansion around the starting areas.
+	var/starting_influence = 0
+
 /**
  * Applies Clan-specific effects to the mob
  * gaining this Clan. Will alter the mob's

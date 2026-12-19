@@ -18,6 +18,9 @@
 	female_clothes = /obj/item/clothing/under/vampire/brujah/female
 	subsplat_keys = /obj/item/vamp/keys/brujah
 
+	starting_influence = 100
+	domain_color = COLOR_RED
+
 
 /datum/subsplat/vampire_clan/brujah/psychomania_effect(mob/living/target, mob/living/owner)
 	// CRIMSON GRID ADD: DARK THAUMATURGY. BEFORE:

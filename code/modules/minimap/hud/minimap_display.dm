@@ -14,6 +14,8 @@
 	var/list/atom/movable/screen/minimap_element/visible_minimap_elements = list()
 	/// A reference to the minimap used for this display.
 	var/datum/minimap/minimap
+	/// Vampire domain images currently displayed on this minimap.
+	var/list/domain_overlay_images = list()
 	/// Screentext in vis_contents used for the maptext.
 	var/atom/movable/screen/minimap_element/label/screentip
 	/// Named blips indexed by name (added via add_blip()). Tagged blips are rebuilt from globals on z-level change.
@@ -130,6 +132,25 @@
 	reposition_toolbar_buttons()
 	hud_owner.show_hud(hud_owner.hud_version)
 
+/atom/movable/screen/minimap_display/proc/refresh_domain_overlays()
+	// Remove previously rendered domain images.
+	for(var/image/domain_image as anything in domain_overlay_images)
+		overlays -= domain_image
+	domain_overlay_images.Cut()
+
+	if(!minimap)
+		return
+
+	// Render every domain that has territory on this z-level.
+	for(var/datum/vampire_domain/domain as anything in SSvampire_domains.domains)
+		var/icon/domain_icon = SSvampire_domains.build_overlay(SSvampire_domains.domains[domain], minimap)
+		if(!domain_icon)
+			continue
+
+		var/image/domain_image = image(icon = domain_icon)
+		overlays += domain_image
+		domain_overlay_images += domain_image
+
 /atom/movable/screen/minimap_display/Click(location, control, params)
 	if(..() || usr != get_mob())
 		return
@@ -194,8 +215,15 @@
 
 	var/x = clamp(MINIMAP_ICON_TO_WORLD(icon_x, minimap.min_x), 1, world.maxx)
 	var/y = clamp(MINIMAP_ICON_TO_WORLD(icon_y, minimap.min_y), 1, world.maxy)
+
 	var/hover_text = get_hover_text(x, y)
-	screentip.maptext = MAPTEXT_TINY_UNICODE("<span style='text-align: left'>[hover_text]</span>")
+
+	// Add vampire domain ownership information.
+	var/list/domain_info = SSvampire_domains.get_hover_info(minimap, icon_x, icon_y)
+	if(domain_info)
+		hover_text += "\n[domain_info["text"]]"
+
+	screentip.maptext = MAPTEXT_TINY_UNICODE("[hover_text]")
 	screentip.pixel_w = icon_x
 	screentip.pixel_z = icon_y
 
@@ -308,6 +336,7 @@
 	origin_px = params2screenpixel(screen_loc)
 	src.minimap = minimap
 	refresh_visible_annotations()
+	refresh_domain_overlays()
 	screentip?.maptext = ""
 	clear_tagged_blips()
 	show_tagged_blips()

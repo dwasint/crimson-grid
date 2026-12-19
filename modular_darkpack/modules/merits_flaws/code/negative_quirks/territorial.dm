@@ -56,3 +56,6 @@ GLOBAL_LIST_INIT(territorial_type_choices, init_territorial_type_choices())
 
 /datum/quirk/darkpack/territorial/add(client/client_source)
 	territory = GLOB.territorial_type_choices[client_source?.prefs.read_preference(/datum/preference/choiced/territorial)] || /area/vtm/outside/financialdistrict
+
+/datum/quirk/darkpack/territorial/proc/covers(area/A)
+	return territory && istype(A, territory)
