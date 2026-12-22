@@ -46,6 +46,11 @@ SUBSYSTEM_DEF(vampire_domains)
 		if(!length(record))
 			violations -= ref
 
+/datum/controller/subsystem/vampire_domains/proc/create_coterie(mob/living/carbon/human/founder, name)
+	if(!founder || founder.coterie || !get_domain(founder.get_clan()))
+		return null
+	return new /datum/vampire_coterie(founder, name)
+
 /datum/controller/subsystem/vampire_domains/proc/get_domain(datum/subsplat/vampire_clan/clan)
 	if(!clan)
 		return null
@@ -311,8 +316,7 @@ SUBSYSTEM_DEF(vampire_domains)
 	theirs.alert_clan("The alliance with [ours.clan.name] is broken.")
 
 /*
-* Call from the feeding code once a feed is actually starting.
-* Reports (never blocks) feeding in another clan's domain, and tells any Territorial
+* Reports feeding in another clan's domain, and tells any Territorial
 * kindred whose hunting ground covers this area. Returns TRUE if it was a domain trespass.
 */
 /datum/controller/subsystem/vampire_domains/proc/check_feed_violation(mob/living/carbon/human/feeder, mob/living/victim)
@@ -544,7 +548,7 @@ SUBSYSTEM_DEF(vampire_domains)
  * +1 for hunting in ground your clan (or an ally) controls, +1 more at 75% control,
  * plus any Chasse merit from a coterie that has designated the area.
  */
-/datum/controller/subsystem/vampire_domains/proc/get_hunt_bonus(mob/living/carbon/human/H, area/A)
+/datum/controller/subsystem/vampire_domains/proc/get_hunt_bonus(mob/living/carbon/human/H, area/A, resonance)
 	. = 0
 	var/datum/vampire_domain/D = get_domain(H.get_clan())
 	var/strength = get_control_strength(A, D)
@@ -555,7 +559,7 @@ SUBSYSTEM_DEF(vampire_domains)
 		.++
 	var/datum/vampire_coterie/coterie = H.coterie
 	if(coterie && (A in coterie.designated_areas))
-		. += coterie.get_hunt_bonus(H, A)
+		. += coterie.get_hunt_bonus(H, A, resonance)
 
 /// Dice for peaceful/social/investigative rolls in a designated area (the Lien trait).
 /datum/controller/subsystem/vampire_domains/proc/get_lien_bonus(mob/living/carbon/human/H, area/A)

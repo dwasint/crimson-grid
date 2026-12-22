@@ -42,6 +42,11 @@
 	/// If the roll as a reroll_cooldown, return the mobs stored result if it has one.
 	var/roll_use_last_result = TRUE
 
+	/// COTERIE_ROLL_* tag. If set, the roller's coterie merits modify this roll's dice and difficulty.
+	var/coterie_roll_tag
+	/// Optional COTERIE_SUB_* subtag, so merits can exempt specific rolls (e.g. Bullies exempts Intimidation).
+	var/coterie_roll_subtag
+
 /**
  * Rolls a number of dice according to Storyteller system rules to find
  * success or number of successes.
@@ -75,6 +80,10 @@
 	var/dice_amount = using_dice(roller, target)
 	var/auto_success_amount = using_auto_successes(roller)
 	var/difficulty_amount = using_difficulty(roller)
+
+	var/list/coterie_mods = using_coterie_mods(roller, target)
+	bonus_amount += coterie_mods[1]
+	difficulty_amount += coterie_mods[2]
 
 	SEND_SIGNAL(roller, COMSIG_LIVING_PRE_DICE_ROLLED, src, target, using_item, &bonus_amount, &difficulty_amount)
 
@@ -372,3 +381,10 @@
 		to_chat(roller, span_warning("You cannot reroll [bumper_text] yet. [round((old_mob_roll[OLD_ROLL_TIME] + reroll_cooldown - world.time)/10)]s left."))
 
 	return FALSE
+
+/// Returns list(dice_mod, difficulty_mod) from the roller's coterie merits for this roll's tag.
+/datum/storyteller_roll/proc/using_coterie_mods(mob/living/roller, atom/target)
+	if(!coterie_roll_tag || !ishuman(roller))
+		return list(0, 0)
+	var/mob/living/carbon/human/H = roller
+	return H.get_coterie_roll_mods(coterie_roll_tag, coterie_roll_subtag)

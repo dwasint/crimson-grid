@@ -3,22 +3,6 @@ GLOBAL_DATUM_INIT(coterie_menu, /datum/coterie_menu, new)
 /datum/coterie_menu
 	var/name = "Coterie"
 
-/// Every selectable merit/flaw (skips abstract holder types, which keep the default name).
-/proc/coterie_merit_catalog()
-	var/static/list/catalog
-	if(!catalog)
-		catalog = list()
-		for(var/type in subtypesof(/datum/coterie_merit))
-			if(initial(type:name) == "merit")
-				continue
-			catalog += type
-	return catalog
-
-/datum/controller/subsystem/vampire_domains/proc/create_coterie(mob/living/carbon/human/founder, name)
-	if(!founder || founder.coterie || !get_domain(founder.get_clan()))
-		return null
-	return new /datum/vampire_coterie(founder, name)
-
 /datum/vampire_coterie/proc/announce(message)
 	for(var/mob/living/carbon/human/H as anything in get_members())
 		to_chat(H, span_notice("<b>[name]:</b> [message]"))
@@ -107,7 +91,18 @@ GLOBAL_DATUM_INIT(coterie_menu, /datum/coterie_menu, new)
 	var/list/catalog = list()
 	for(var/type in coterie_merit_catalog())
 		var/datum/coterie_merit/M = SScoterie_merits_get(type)
-		catalog += list(list("type" = "[type]", "name" = M.name, "desc" = M.desc, "dots" = M.dots, "flaw" = M.flaw))
+		catalog += list(list(
+			"type" = "[type]",
+			"name" = M.name,
+			"desc" = M.desc,
+			"dots" = M.dots,
+			"flaw" = M.flaw,
+			"category" = M.category,
+			"temperaments" = M.temperaments.Copy(),
+			"cult" = M.cult_linked,
+			"clan" = M.clan_label,
+			"once" = M.uses_per_session,
+		))
 	.["catalog"] = catalog
 
 /datum/coterie_menu/ui_data(mob/user)
@@ -136,6 +131,23 @@ GLOBAL_DATUM_INIT(coterie_menu, /datum/coterie_menu, new)
 	for(var/type in C.flaws)
 		owned += "[type]"
 	.["owned"] = owned
+	.["has_cult"] = C.has_cult
+	// type -> why it can't be bought right now (owned entries skipped)
+	var/list/blocked = list()
+	for(var/type in coterie_merit_catalog())
+		if(C.has_entry(type))
+			continue
+		var/block = C.can_buy_merit(type)
+		if(block)
+			blocked["[type]"] = block
+	.["blocked"] = blocked
+	// type -> once-per-session uses remaining (only merits with a limit)
+	var/list/uses_left = list()
+	for(var/type in C.merits)
+		var/left = C.merit_uses_left(type)
+		if(!isnull(left))
+			uses_left["[type]"] = left
+	.["uses_left"] = uses_left
 
 	var/list/member_rows = list()
 	for(var/mob/living/carbon/human/H as anything in C.get_members())
@@ -224,6 +236,15 @@ GLOBAL_DATUM_INIT(coterie_menu, /datum/coterie_menu, new)
 				return FALSE
 			update_static_data_for_all_viewers()
 			return TRUE
+		if("use_merit")
+			var/type = text2path(params["type"])
+			if(!(type in coterie_merit_catalog()))
+				return FALSE
+			var/datum/coterie_merit/M = SScoterie_merits_get(type)
+			if(!M.uses_per_session || !C.use_merit(type, user))
+				return FALSE
+			C.announce("[user.real_name] calls on [M.name].")
+			return TRUE
 		if("refresh_all")
 			if(!is_leader)
 				return FALSE
@@ -279,6 +300,10 @@ GLOBAL_DATUM_INIT(coterie_menu, /datum/coterie_menu, new)
 			var/type = text2path(params["type"])
 			if(!(type in coterie_merit_catalog()))
 				return FALSE
+			var/block = C.can_buy_merit(type)
+			if(block)
+				to_chat(user, span_warning("You can't take that: [block]."))
+				return FALSE
 			return C.buy_merit(type)
 		if("drop_merit")
 			var/type = text2path(params["type"])
@@ -291,7 +316,7 @@ GLOBAL_DATUM_INIT(coterie_menu, /datum/coterie_menu, new)
 			var/area/A = C.area_by_ref(params["ref"])
 			if(!A)
 				return FALSE
-			C.release_area(A)
+			C.designated_areas -= A
 			return TRUE
 	return FALSE
 

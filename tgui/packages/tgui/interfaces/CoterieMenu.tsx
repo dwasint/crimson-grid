@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Box,
   Button,
@@ -5,6 +6,7 @@ import {
   NoticeBox,
   Section,
   Stack,
+  Tabs,
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
@@ -25,6 +27,11 @@ type CatalogEntry = {
   desc: string;
   dots: number;
   flaw: boolean;
+  category: string;
+  temperaments: string[];
+  cult: boolean;
+  clan: string | null;
+  once: number;
 };
 type AreaRow = {
   ref: string;
@@ -57,6 +64,9 @@ type Data = {
   max_areas?: number;
   treasury?: number;
   owned?: string[];
+  blocked?: Record<string, string>;
+  uses_left?: Record<string, number>;
+  has_cult?: boolean;
   members?: Member[];
   areas?: AreaRow[];
   here?: {
@@ -73,8 +83,9 @@ type Data = {
 const TRAIT_INFO: Record<string, string> = {
   chasse:
     'Hunting value and size. Each dot lets you stake one more area and unlocks Chasse merits.',
-  lien: 'Integration with locals. Adds dice to social and investigative rolls in your areas, and raises your cut of retail tribute.',
-  portillon: 'Security against intruders. Stored for now.',
+  lien: 'Integration with locals. Adds dice to social and investigative rolls in your areas, and raises your cut of retail tribute, and unlocks Lien merits.',
+  portillon:
+    'Security against intruders. Mostly resists threats rather than adding dice. Unlocks Portillon merits.',
 };
 
 const age = (s: number | null) => {
@@ -309,67 +320,148 @@ const Areas = () => {
   );
 };
 
+// [key, tab label, heading shown above the list]
+const TABS: [string, string, string][] = [
+  ['chasse', 'Chasse', 'Hunting grounds'],
+  ['lien', 'Lien', 'Integration'],
+  ['portillon', 'Portillon', 'Security'],
+  ['advantage', 'Advantages', 'Coterie advantages'],
+  ['clan', 'Clan', 'Clan merits'],
+  ['general', 'Other', 'Other merits'],
+  ['flaw', 'Flaws', 'Flaws (refund dots)'],
+];
+
 const Merits = () => {
   const { act, data } = useBackend<Data>();
-  const { catalog, owned = [], pool, is_leader } = data;
-  const group = (flaw: boolean, title: string) => (
-    <Section title={title}>
-      {catalog
-        .filter((c) => c.flaw === flaw)
-        .map((c) => {
-          const has = owned.includes(c.type);
-          return (
-            <Stack key={c.type} align="center" mb={0.5}>
-              <Stack.Item grow>
-                <Box bold>
-                  {c.name}{' '}
-                  <Box inline color="label">
-                    ({flaw ? '+' : ''}
-                    {c.dots})
-                  </Box>
-                </Box>
-                <Box color="label" fontSize="11px">
-                  {c.desc}
-                </Box>
-              </Stack.Item>
-              {is_leader && (
-                <Stack.Item>
-                  {has ? (
-                    <Button
-                      compact
-                      color="bad"
-                      disabled={flaw && (pool?.free ?? 0) < c.dots}
-                      onClick={() => act('drop_merit', { type: c.type })}
-                    >
-                      Drop
-                    </Button>
-                  ) : (
-                    <Button
-                      compact
-                      color="good"
-                      disabled={!flaw && (pool?.free ?? 0) < c.dots}
-                      onClick={() => act('buy_merit', { type: c.type })}
-                    >
-                      {flaw ? 'Take' : 'Buy'}
-                    </Button>
-                  )}
-                </Stack.Item>
-              )}
-              {!is_leader && has && (
-                <Stack.Item>
-                  <Box color="good">Active</Box>
-                </Stack.Item>
-              )}
-            </Stack>
-          );
-        })}
-    </Section>
-  );
+  const {
+    catalog,
+    owned = [],
+    blocked = {},
+    uses_left = {},
+    pool,
+    is_leader,
+  } = data;
+  const [tab, setTab] = useState('chasse');
+
+  const entry = (c: CatalogEntry) => {
+    const flaw = c.flaw;
+    const has = owned.includes(c.type);
+    const why = blocked[c.type];
+    const left = uses_left[c.type];
+    const tooFew = !flaw && (pool?.free ?? 0) < c.dots;
+    return (
+      <Stack key={c.type} align="center" mb={0.5}>
+        <Stack.Item grow>
+          <Box bold>
+            {c.name}{' '}
+            <Box inline color="label">
+              ({flaw ? '+' : ''}
+              {c.dots})
+            </Box>
+            {c.cult && (
+              <Box inline ml={1} color="average" fontSize="11px">
+                Cult
+              </Box>
+            )}
+            {c.clan && (
+              <Box inline ml={1} color="average" fontSize="11px">
+                {c.clan}
+              </Box>
+            )}
+          </Box>
+          {c.temperaments.length > 0 && (
+            <Box color="grey" fontSize="10px">
+              {c.temperaments.join(' / ')}
+            </Box>
+          )}
+          <Box color="label" fontSize="11px">
+            {c.desc}
+          </Box>
+          {!has && why && (
+            <Box color="bad" fontSize="11px">
+              Unavailable: {why}
+            </Box>
+          )}
+        </Stack.Item>
+        {has && left !== undefined && (
+          <Stack.Item>
+            <Button
+              compact
+              icon="bolt"
+              disabled={left < 1}
+              tooltip={
+                left < 1 ? 'Already used this session' : 'Once per session'
+              }
+              onClick={() => act('use_merit', { type: c.type })}
+            >
+              Invoke ({left} left)
+            </Button>
+          </Stack.Item>
+        )}
+        {is_leader ? (
+          <Stack.Item>
+            {has ? (
+              <Button
+                compact
+                color="bad"
+                disabled={flaw && (pool?.free ?? 0) < c.dots}
+                onClick={() => act('drop_merit', { type: c.type })}
+              >
+                Drop
+              </Button>
+            ) : (
+              <Button
+                compact
+                color="good"
+                disabled={tooFew || !!why}
+                tooltip={why}
+                onClick={() => act('buy_merit', { type: c.type })}
+              >
+                {flaw ? 'Take' : 'Buy'}
+              </Button>
+            )}
+          </Stack.Item>
+        ) : (
+          has && (
+            <Stack.Item>
+              <Box color="good">Active</Box>
+            </Stack.Item>
+          )
+        )}
+      </Stack>
+    );
+  };
+
+  const inTab = (key: string) =>
+    key === 'flaw'
+      ? catalog.filter((c) => c.flaw)
+      : catalog.filter((c) => !c.flaw && c.category === key);
+
+  const visible = TABS.filter(([key]) => inTab(key).length > 0);
+  const current = visible.find(([key]) => key === tab) ?? visible[0];
+  if (!current) return null;
+  const rows = inTab(current[0]);
+
   return (
-    <>
-      {group(false, 'Merits')}
-      {group(true, 'Flaws (refund dots)')}
-    </>
+    <Section title="Merits">
+      <Tabs>
+        {visible.map(([key, label]) => (
+          <Tabs.Tab
+            key={key}
+            selected={key === current[0]}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </Tabs.Tab>
+        ))}
+      </Tabs>
+      <Box color="label" fontSize="11px" mb={1}>
+        {current[2]}
+      </Box>
+      <Box pr={1} style={{ maxHeight: '480px', overflowY: 'auto' }}>
+        {rows.map(entry)}
+      </Box>
+    </Section>
   );
 };
 

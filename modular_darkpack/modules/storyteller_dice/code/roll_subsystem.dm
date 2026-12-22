@@ -29,7 +29,7 @@ SUBSYSTEM_DEF(roll)
  * * applic_stats - A list of types/defines for what stats will be used in the roll.
  * * numerical - whether the proc returns number of successes or outcome (botch, failure, success)
  */
-/datum/controller/subsystem/roll/proc/storyteller_roll_datum(mob/living/roller, atom/target, roll_datum = /datum/storyteller_roll, bonus = 0, difficulty, applic_stats, numerical)
+/datum/controller/subsystem/roll/proc/storyteller_roll_datum(mob/living/roller, atom/target, roll_datum = /datum/storyteller_roll, bonus = 0, difficulty, applic_stats, numerical, coterie_tag, coterie_subtag)
 	var/datum/storyteller_roll/dice_roll = new roll_datum()
 	if(!isnull(difficulty))
 		dice_roll.difficulty = difficulty
@@ -37,6 +37,9 @@ SUBSYSTEM_DEF(roll)
 		dice_roll.applicable_stats = applic_stats
 	if(!isnull(numerical))
 		dice_roll.numerical = numerical
+	if(!isnull(coterie_tag))
+		dice_roll.coterie_roll_tag = coterie_tag
+		dice_roll.coterie_roll_subtag = coterie_subtag
 	return dice_roll.st_roll(roller, target, bonus)
 
 //Config datums for exploding dice
